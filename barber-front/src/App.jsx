@@ -6,6 +6,7 @@ import Perfil from './Pages/Perfil/Perfil';
 import CadastroServico from './Pages/Servicos/CadastroServico';
 import Agendamento from './Pages/Agendamento/Agendamento';
 import MeusAgendamentos from './Pages/MeusAgendamentos/MeusAgendamentos';
+import FinancialDashboard from './Pages/FinancialDashboard/FinancialDashboard';
 
 function ProtectedRoute({ children }) {
   const token = localStorage.getItem('@BarberFlow:token');
@@ -54,6 +55,14 @@ function App() {
           element={
             <ProtectedRoute>
               <MeusAgendamentos />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/financial-dashboard"
+          element={
+            <ProtectedRoute>
+              <FinancialDashboard />
             </ProtectedRoute>
           }
         />

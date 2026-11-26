@@ -6,6 +6,7 @@ import { profileRoutes } from './routes/profile.js';
 import { servicesRoutes } from './routes/services.js';
 import { appointmentsRoutes } from './routes/appointments.js';
 import { listRoutes } from './routes/list.js';
+import { financialRoutes } from './routes/financial.js';
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.use('/profile', profileRoutes);
 app.use('/services', servicesRoutes);
 app.use('/appointments', appointmentsRoutes);
 app.use('/list', listRoutes);
+app.use('/financial', financialRoutes);
 
 app.get('/hello', (req, res) => {
   return res.json({
