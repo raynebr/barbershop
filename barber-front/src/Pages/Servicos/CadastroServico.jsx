@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
-import { Scissors, ArrowLeft, Save, Clock, DollarSign, Type, FileText, AlertCircle, List, Trash2, Edit, Loader2, CheckCircle2, Shield, Lock } from 'lucide-react';
+import { Scissors, ArrowLeft, Save, Clock, DollarSign, Type, FileText, AlertCircle, List, Trash2, Edit, Loader2, CheckCircle2, Shield, X } from 'lucide-react';
 
 export default function CadastroServico() {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
+  const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -54,6 +55,35 @@ export default function CadastroServico() {
     setSuccess('');
   };
 
+  const handleEditClick = (service) => {
+    setEditingId(service.id);
+    setFormData({
+      name: service.name,
+      description: service.description || '',
+      price: service.price.toString(),
+      duration_minutes: service.duration_minutes.toString(),
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setFormData({ name: '', description: '', price: '', duration_minutes: '' });
+  };
+
+  const handleDeleteService = async (id) => {
+    if (!window.confirm('Tem certeza que deseja excluir este serviço? Esta ação não pode ser desfeita.')) return;
+
+    try {
+      await api.delete(`/services/${id}`);
+      setSuccess('Serviço excluído com sucesso!');
+      await fetchServices();
+    } catch (err) {
+      console.error('Erro ao excluir serviço:', err);
+      alert(err.response?.data?.error || 'Erro ao excluir serviço.');
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -71,14 +101,20 @@ export default function CadastroServico() {
         duration_minutes: parseInt(formData.duration_minutes),
       };
 
-      await api.post('/services/create', payload);
+      if (editingId) {
+        await api.put(`/services/${editingId}`, payload);
+        setSuccess('Serviço atualizado com sucesso!');
+      } else {
+        await api.post('/services/create', payload);
+        setSuccess('Serviço cadastrado com sucesso!');
+      }
 
-      setSuccess('Serviço cadastrado com sucesso!');
       setFormData({ name: '', description: '', price: '', duration_minutes: '' });
+      setEditingId(null);
       await fetchServices();
     } catch (err) {
-      console.error('Erro ao cadastrar serviço:', err);
-      setError(err.response?.data?.error || 'Erro ao cadastrar serviço. Tente novamente.');
+      console.error('Erro ao salvar serviço:', err);
+      setError(err.response?.data?.error || 'Erro ao salvar serviço. Tente novamente.');
     } finally {
       setIsLoading(false);
     }
@@ -92,7 +128,6 @@ export default function CadastroServico() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white">
-      {/* Header */}
       <header className="border-b border-white/10 bg-zinc-950/50 backdrop-blur-xl sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -121,17 +156,27 @@ export default function CadastroServico() {
           </div>
         ) : (
           <>
-            {/* Formulário de Cadastro - SÓ ADMIN */}
             {isAdmin && (
               <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-[2.5rem] p-8 md:p-12 mb-8">
-                <div className="flex items-center gap-3 mb-8">
-                  <div className="w-10 h-10 bg-amber-500/10 rounded-xl flex items-center justify-center">
-                    <Shield size={20} className="text-amber-500" />
+                <div className="flex items-center justify-between mb-8">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-amber-500/10 rounded-xl flex items-center justify-center">
+                      <Shield size={20} className="text-amber-500" />
+                    </div>
+                    <div>
+                      <h2 className="text-3xl font-bold">{editingId ? 'Editar Serviço' : 'Cadastrar Novo Serviço'}</h2>
+                      <p className="text-zinc-400">{editingId ? 'Altere as informações do serviço' : 'Adicione um novo serviço ao seu catálogo'}</p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-3xl font-bold">Cadastrar Novo Serviço</h2>
-                    <p className="text-zinc-400">Adicione um novo serviço ao seu catálogo</p>
-                  </div>
+                  {editingId && (
+                    <button
+                      onClick={handleCancelEdit}
+                      className="p-2 rounded-full bg-zinc-800 hover:bg-zinc-700 transition-colors"
+                      title="Cancelar edição"
+                    >
+                      <X size={20} />
+                    </button>
+                  )}
                 </div>
 
                 {error && (
@@ -230,7 +275,7 @@ export default function CadastroServico() {
                     ) : (
                       <>
                         <Save size={20} />
-                        Cadastrar Serviço
+                        {editingId ? 'Salvar Alterações' : 'Cadastrar Serviço'}
                       </>
                     )}
                   </button>
@@ -238,7 +283,6 @@ export default function CadastroServico() {
               </div>
             )}
 
-            {/* Listagem de Serviços - TODOS USUÁRIOS LOGADOS */}
             <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-[2.5rem] p-8 md:p-12">
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
@@ -298,12 +342,18 @@ export default function CadastroServico() {
                       {isAdmin && (
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <button
-                            className="p-2 rounded-xl bg-zinc-700/50 border border-white/10 hover:bg-amber-500/20 hover:border-amber-500/50 transition-all text-zinc-400 hover:text-white"
+                            onClick={() => handleEditClick(service)}
+                            className={`p-2 rounded-xl border transition-all ${
+                              editingId === service.id
+                                ? 'bg-amber-500 text-zinc-950 border-amber-500'
+                                : 'bg-zinc-700/50 border-white/10 text-zinc-400 hover:bg-amber-500/20 hover:border-amber-500/50 hover:text-white'
+                            }`}
                             title="Editar"
                           >
                             <Edit size={18} />
                           </button>
                           <button
+                            onClick={() => handleDeleteService(service.id)}
                             className="p-2 rounded-xl bg-zinc-700/50 border border-white/10 hover:bg-red-500/20 hover:border-red-500/50 transition-all text-zinc-400 hover:text-red-400"
                             title="Excluir"
                           >

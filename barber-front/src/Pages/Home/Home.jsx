@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
-import { Scissors, LogOut, User, Calendar, ShieldCheck, Zap, Brush } from 'lucide-react';
+import { Scissors, LogOut, User, Calendar, ShieldCheck, Zap, Brush, DollarSign, BarChart2 } from 'lucide-react';
 
 export default function Home() {
   const [user, setUser] = useState(null);
@@ -152,6 +152,21 @@ export default function Home() {
               <h4 className="text-white font-semibold mb-1">Perfil</h4>
               <p className="text-zinc-500 text-sm">Dados pessoais e foto</p>
             </button>
+
+            {(user.role === 'ADMIN' || user.role === 'BARBER') && (
+              <button
+                onClick={() => navigate('/financial-dashboard')}
+                className="group p-6 bg-zinc-900/50 border border-white/5 rounded-2xl hover:border-amber-500/50 hover:bg-zinc-900 transition-all text-left cursor-pointer"
+              >
+                <div className="w-12 h-12 bg-amber-500/10 rounded-xl flex items-center justify-center mb-4 group-hover:bg-amber-500/20 transition-colors">
+                  <DollarSign size={24} className="text-amber-500" />
+                </div>
+                <h4 className="text-white font-semibold mb-1">Dashboard Financeiro</h4>
+                <p className="text-zinc-500 text-sm">
+                  {user.role === 'ADMIN' ? 'Lucros da barbearia' : 'Meus ganhos'}
+                </p>
+              </button>
+            )}
           </div>
         </section>
       </main>

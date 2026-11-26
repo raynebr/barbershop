@@ -94,7 +94,6 @@ export default function Agendamento() {
     }
   }
 
-  // Valida se é domingo ou segunda
   const handleDateChange = (e) => {
     const dateValue = e.target.value;
     const dateSelected = new Date(dateValue + 'T00:00:00');
@@ -134,20 +133,20 @@ export default function Agendamento() {
         </div>
       </header>
 
-      <main className="max-w-md mx-auto px-6 py-12">
-        <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-[2.5rem] p-8">
-          <header className="mb-8 text-center">
+      <main className="max-w-xl mx-auto px-6 py-12">
+        <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-[2.5rem] p-8 shadow-2xl">
+          <header className="mb-10 text-center">
             <h1 className="text-3xl font-bold mb-2">Agendar Horário</h1>
-            <p className="text-zinc-400">Escolha o melhor horário para você</p>
+            <p className="text-zinc-400">Escolha os detalhes para o seu corte</p>
           </header>
 
-          <form onSubmit={handleCreateAppointment} className="space-y-6">
-            {/* Seleção de Barbeiro */}
-            <div>
-              <label className="block text-zinc-400 text-sm mb-2 flex items-center gap-2">
-                <User size={16} />
-                Barbeiro
-              </label>
+          <form onSubmit={handleCreateAppointment} className="space-y-8">
+            {/* Seção Profissional */}
+            <div className="space-y-4">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <User size={20} className="text-amber-500" />
+                1. Quem vai te atender?
+              </h2>
               <select
                 required
                 value={barberId}
@@ -155,80 +154,81 @@ export default function Agendamento() {
                   setBarberId(e.target.value);
                   setSelectedTime('');
                 }}
-                className="w-full bg-zinc-800/50 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all appearance-none cursor-pointer text-white"
+                className="w-full bg-zinc-950 border border-white/10 rounded-2xl px-4 py-4 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all text-white"
               >
-                <option value="">Selecione o profissional</option>
+                <option value="">Selecione o barbeiro</option>
                 {barbers.map(barber => (
                   <option key={barber.id} value={barber.id}>{barber.name}</option>
                 ))}
-                {barbers.length === 0 && <option value="" disabled>Nenhum barbeiro disponível</option>}
               </select>
             </div>
 
-            {/* Seleção de Serviço */}
-            <div>
-              <label className="block text-zinc-400 text-sm mb-2 flex items-center gap-2">
-                <Scissors size={16} />
-                Serviço
-              </label>
+            {/* Seção Serviço */}
+            <div className="space-y-4">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Scissors size={20} className="text-amber-500" />
+                2. O que vamos fazer?
+              </h2>
               <select
                 required
                 value={serviceId}
                 onChange={e => setServiceId(e.target.value)}
-                className="w-full bg-zinc-800/50 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all appearance-none cursor-pointer text-white"
+                className="w-full bg-zinc-950 border border-white/10 rounded-2xl px-4 py-4 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all text-white"
               >
-                <option value="">O que vamos fazer?</option>
+                <option value="">Selecione o serviço</option>
                 {services.map(service => (
                   <option key={service.id} value={service.id}>
-                    {service.name} — R$ {Number(service.price).toFixed(2).replace('.', ',')}
+                    {service.name} — R$ {Number(service.price).toFixed(2).replace('.', ',')} ({service.duration_minutes} min)
                   </option>
                 ))}
-                {services.length === 0 && <option value="" disabled>Nenhum serviço disponível</option>}
               </select>
             </div>
 
-            {/* Seleção de Data */}
-            <div>
-              <label className="block text-zinc-400 text-sm mb-2 flex items-center gap-2">
-                <Calendar size={16} />
-                Dia do Agendamento
-              </label>
+            {/* Seção Data */}
+            <div className="space-y-4">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Calendar size={20} className="text-amber-500" />
+                3. Quando?
+              </h2>
+              <div className="relative group">
               <input
                 type="date"
                 min={today}
                 required
                 value={selectedDate}
                 onChange={handleDateChange}
-                className="w-full bg-zinc-800/50 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all text-white"
+                className="w-full bg-zinc-950 border border-white/10 rounded-2xl px-4 py-4 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition-all text-white appearance-none cursor-pointer [&::-webkit-calendar-picker-indicator]:invert"
               />
+              <Calendar size={20} className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none group-hover:text-amber-500 transition-colors" />
+            </div>
             </div>
 
             {/* Seleção de Horário */}
             {selectedDate && (
-              <div>
-                <label className="block text-zinc-400 text-sm mb-2 flex items-center gap-2">
-                  <Clock size={16} />
-                  {loadingTimes ? 'Buscando horários...' : 'Horários Disponíveis'}
-                </label>
+              <div className="space-y-4">
+                <h2 className="text-lg font-semibold flex items-center gap-2">
+                  <Clock size={20} className="text-amber-500" />
+                  {loadingTimes ? 'Buscando...' : '4. Horário'}
+                </h2>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-4 gap-2">
                   {availableTimes.length > 0 ? (
                     availableTimes.map(time => (
                       <button
                         key={time}
                         type="button"
                         onClick={() => setSelectedTime(time)}
-                        className={`py-2 rounded-lg text-sm font-bold transition-all border ${
+                        className={`py-3 rounded-xl text-sm font-bold transition-all border ${
                           selectedTime === time
                             ? 'bg-amber-500 border-amber-500 text-zinc-950'
-                            : 'bg-zinc-800/50 border-white/10 text-zinc-300 hover:border-amber-500'
+                            : 'bg-zinc-950 border-white/5 text-zinc-300 hover:border-amber-500'
                         }`}
                       >
                         {time}
                       </button>
                     ))
                   ) : (
-                    !loadingTimes && <p className="col-span-3 text-xs text-zinc-500 text-center py-4">Nenhum horário disponível para este dia.</p>
+                    !loadingTimes && <p className="col-span-4 text-sm text-zinc-500 text-center py-4">Nenhum horário disponível este dia.</p>
                   )}
                 </div>
               </div>
@@ -237,17 +237,17 @@ export default function Agendamento() {
             <button
               type="submit"
               disabled={loading || !selectedTime}
-              className="w-full bg-white text-zinc-950 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 hover:bg-amber-500 transition-all duration-300 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-white text-zinc-950 font-bold py-4 rounded-2xl flex items-center justify-center gap-3 hover:bg-amber-500 transition-all duration-300 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-lg shadow-xl shadow-amber-500/10"
             >
               {loading ? (
                 <>
-                  <Loader2 size={20} className="animate-spin" />
+                  <Loader2 size={24} className="animate-spin" />
                   Salvando...
                 </>
               ) : (
                 <>
-                  <CheckCircle2 size={20} />
-                  Finalizar Agendamento
+                  <CheckCircle2 size={24} />
+                  Confirmar Agendamento
                 </>
               )}
             </button>

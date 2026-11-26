@@ -13,8 +13,12 @@ import {
   ArrowLeft,
   UserX,
   UserCheck,
-  Building
+  Building,
+  RefreshCw,
+  AlertCircle
 } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 export default function FinancialDashboard() {
   const navigate = useNavigate();
@@ -22,77 +26,69 @@ export default function FinancialDashboard() {
   const { from } = useParams();
 
   const [user, setUser] = useState(null);
-  const [loading = true, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [role, setRole] = useState(null);
   const [earningsData, setEarningsData] = useState(null);
-  const [showTotal, setShowTotal] = useState(false);
-  const [showMonthly, setShowMonthly] = useState(false);
-  const [showWeekly, setShowWeekly] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(null);
+
+  const formatCurrency = (value) => {
+    if (!value && value !== 0) return 'R$ 0,00';
+    return `R$ ${Number(value).toFixed(2).replace('.', ',')}`;
+  };
+
+  const formatMonthYear = (monthStr, yearStr) => {
+    if (!monthStr || !yearStr) return 'Mês atual';
+    const month = parseInt(monthStr, 10);
+    const date = new Date(yearStr, month - 1);
+    return format(date, 'MMMM/yyyy', { locale: ptBR });
+  };
 
   useEffect(() => {
-    const fetchUser = async () => {
+    const fetchUserAndEarnings = async () => {
+      setLoading(true);
+      setError(null);
       try {
         const { data } = await api.get('/profile/me');
         setUser(data);
         setRole(data.role);
-        await fetchEarningsData();
+
+        // Buscar dados financeiros após obter o usuário
+        if (data.role === 'ADMIN') {
+          const { data: earnings } = await api.get('/financial/total');
+          setEarningsData(earnings);
+        } else if (data.role === 'BARBER') {
+          const urlParams = new URLSearchParams(location.search);
+          const month = urlParams.get('month');
+          const year = urlParams.get('year');
+
+          let monthParam = month;
+          let yearParam = year;
+
+          if (!monthParam || !yearParam) {
+            const now = new Date();
+            monthParam = String(now.getMonth() + 1).padStart(2, '0');
+            yearParam = now.getFullYear().toString();
+          }
+
+          const { data: earnings } = await api.get(`/financial/barber/${data.id}/monthly?month=${monthParam}&year=${yearParam}`);
+          setEarningsData(earnings);
+        } else {
+          // Cliente - não deveria estar aqui, redirecionar
+          navigate('/home', { replace: true });
+          return;
+        }
       } catch (e) {
-        console.error('Erro ao carregar perfil:', e);
+        console.error('Erro ao carregar dados:', e);
+        setError('Erro ao carregar os dados. Tente novamente mais tarde.');
         localStorage.removeItem('@BarberFlow:token');
         navigate('/login');
       } finally {
         setLoading(false);
       }
     };
-    fetchUser();
-  }, [navigate]);
-
-  useEffect(() => {
-    const fetchEarningsData = async () => {
-      if (!user) return;
-
-      try {
-        // Verificar se é dashboard total (admin) ou individual
-        const path = location.pathname;
-
-        if (role === 'ADMIN') {
-          // Admin vê lucros totais
-          const { data } = await api.get('/financial/total');
-          setEarningsData(data);
-          setShowTotal(true);
-        } else if (role === 'BARBER') {
-          // Barbeiro vê seus ganhos
-          // Verificar se tem parâmetros de mês/semana na URL
-          const urlParams = new URLSearchParams(location.search);
-          const month = urlParams.get('month');
-          const year = urlParams.get('year');
-
-          if (month && year) {
-            const { data } = await api.get(`/financial/barber/${user.id}/monthly?month=${month}&year=${year}`);
-            setEarningsData(data);
-            setShowMonthly(true);
-          } else {
-            // Por padrão, mostrar mês atual
-            const now = new Date();
-            const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
-            const currentYear = now.getFullYear();
-
-            const { data } = await api.get(`/financial/barber/${user.id}/monthly?month=${currentMonth}&year=${currentYear}`);
-            setEarningsData(data);
-            setShowMonthly(true);
-          }
-        } else {
-          // Cliente - não deveria estar aqui, redirecionar
-          navigate('/home');
-        }
-      } catch (error) {
-        console.error('Erro ao buscar dados financeiros:', error);
-        setEarningsData(null);
-      }
-    };
-
-    fetchEarningsData();
-  }, [role, location.pathname, location.search]);
+    fetchUserAndEarnings();
+  }, [navigate, location.search]);
 
   if (loading) {
     return (
@@ -127,18 +123,18 @@ export default function FinancialDashboard() {
 
   // Renderização baseada no role
   if (role === 'ADMIN') {
-    return renderAdminDashboard();
+    return renderAdminDashboard(earningsData, navigate, refreshing, setRefreshing);
   }
 
   if (role === 'BARBER') {
-    return renderBarberDashboard();
+    return renderBarberDashboard(earningsData, navigate, location, refreshing, setRefreshing, formatMonthYear, formatCurrency, error);
   }
 
   return null;
 }
 
 // Renderização para Admin
-function renderAdminDashboard() {
+function renderAdminDashboard(earningsData, navigate) {
   const { total, count } = earningsData || {};
 
   return (
@@ -165,7 +161,7 @@ function renderAdminDashboard() {
                 Início
               </button>
               <button
-                onClick={() => localStorage.removeItem('@BarberFlow:token'), navigate('/login')}
+                onClick={() => { localStorage.removeItem('@BarberFlow:token'); navigate('/login'); }}
                 className="p-2 rounded-xl bg-zinc-800/50 border border-white/10 hover:bg-amber-500/20 hover:border-amber-500/50 transition-all flex items-center justify-center"
                 title="Sair"
               >
@@ -177,39 +173,68 @@ function renderAdminDashboard() {
 
         <main className="py-12">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            <!-- Cartão de Lucros Totais -->
+            {/* Cartão de Lucros Totais */}
             <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-3xl p-6">
               <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                <DollarSign size={20} className="text-amber-500" /> Lucros Totais
+                <DollarSign size={20} className="text-amber-500" aria-hidden="true" />
+                <span>Lucros Totais</span>
               </h3>
-              <p className="text-3xl font-bold text-amber-400">{total > 0 ? `R$ ${total.toFixed(2)}` : 'R$ 0,00'}</p>
-              <p className="text-zinc-400 text-sm mt-2">Total de agendamentos: {count || 0}</p>
+              <p className="text-3xl font-bold text-amber-400" aria-label={`Total: R$ ${total || 0}`}>
+                {formatCurrency(total)}
+              </p>
+              <p className="text-zinc-400 text-sm mt-2">
+                Total de agendamentos: <span className="font-medium">{count || 0}</span>
+              </p>
             </div>
 
-            <!-- Cartão de Mês Atual -->
+            {/* Cartão de Mês Atual */}
             <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-3xl p-6">
               <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                <Calendar size={20} className="text-amber-500" /> Mês Atual
+                <Calendar size={20} className="text-amber-500" aria-hidden="true" />
+                <span>Mês Atual</span>
               </h3>
-              <p className="text-zinc-400 text-sm">Ver detalhes por mês</p>
+              <p className="text-zinc-400 text-sm mb-2">Visualizar detalhes do mês</p>
               <a
                 href={`/financial/monthly?month=${new Date().getMonth() + 1}&year=${new Date().getFullYear()}`}
-                className="mt-3 text-amber-400 hover:text-amber-300 transition-colors underline"
+                className="text-amber-400 hover:text-amber-300 transition-colors underline text-sm"
+                aria-label="Ver detalhes do mês atual"
               >
                 Ver detalhes
               </a>
             </div>
 
-            <!-- Cartão de Barra -->
+            {/* Cartão de Estatísticas */}
             <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-3xl p-6">
               <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-                <BarChart2 size={20} className="text-amber-500" /> Estatísticas
+                <BarChart2 size={20} className="text-amber-500" aria-hidden="true" />
+                <span>Estatísticas</span>
               </h3>
-              <p className="text-zinc-400 text-sm">Gráficos de receita</p>
+              <p className="text-zinc-400 text-sm">Gráficos e análises de receita</p>
             </div>
           </div>
 
-          <!-- Seção de Relatórios -->
+          {/* Seção de Relatórios */}
+          <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-3xl p-6">
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <Calendar size={20} className="text-amber-500" />
+                <span>Relatórios Mensais</span>
+              </h3>
+              <p className="text-zinc-400 text-sm mb-2">Visualizar ganhos por mês específico</p>
+              <p className="text-sm text-zinc-500">Use: /financial/monthly?month=1&year=2024</p>
+            </div>
+
+            <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-3xl p-6">
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <Clock size={20} className="text-amber-500" />
+                <span>Relatórios Semanais</span>
+              </h3>
+              <p className="text-zinc-400 text-sm mb-2">Ganhos por semana</p>
+              <p className="text-sm text-zinc-500">Use: /financial/barber/seu-id/weekly?weekStart=2024-01-01&weekEnd=2024-01-07</p>
+            </div>
+          </div>
+
+          {/* Seção de Relatórios */}
           <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-3xl p-6">
               <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
@@ -224,7 +249,7 @@ function renderAdminDashboard() {
                 <Clock size={20} className="text-amber-500" /> Relatórios Semanais
               </h3>
               <p className="text-zinc-400 text-sm">Ganhos por semana</p>
-              <p className="mt-4 text-sm text-zinc-500">Use: /financial/barber/{id}/weekly?weekStart=2024-01-01&weekEnd=2024-01-07</p>
+              <p className="mt-4 text-sm text-zinc-500">Use: /financial/barber/seu-id/weekly?weekStart=2024-01-01&weekEnd=2024-01-07</p>
             </div>
           </div>
         </main>
@@ -234,9 +259,17 @@ function renderAdminDashboard() {
 }
 
 // Renderização para Barbeiro
-function renderBarberDashboard() {
+function renderBarberDashboard(earningsData, navigate, location, refreshing, setRefreshing, formatMonthYear, formatCurrency, error) {
   const { total, count } = earningsData || {};
-  const { month, year } = earningsData || {};
+  const urlParams = new URLSearchParams(location.search);
+  const month = urlParams.get('month');
+  const year = urlParams.get('year');
+  const showMonthly = month && year;
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 1000);
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-zinc-900 via-zinc-800 to-zinc-900 text-white p-6">
@@ -255,16 +288,28 @@ function renderBarberDashboard() {
 
             <div className="flex items-center gap-4">
               <button
+                onClick={handleRefresh}
+                disabled={refreshing}
+                className="p-2 rounded-xl bg-zinc-800/50 border border-white/10 hover:bg-amber-500/20 hover:border-amber-500/50 transition-all flex items-center justify-center"
+                aria-label="Atualizar"
+              >
+                <RefreshCw size={20} className={`text-zinc-400 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+              <button
                 onClick={() => navigate('/home', { replace: true })}
                 className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors"
+                aria-label="Início"
               >
                 <ArrowLeft size={18} />
                 Início
               </button>
               <button
-                onClick={() => localStorage.removeItem('@BarberFlow:token'), navigate('/login')}
+                onClick={() => {
+                  localStorage.removeItem('@BarberFlow:token');
+                  navigate('/login');
+                }}
                 className="p-2 rounded-xl bg-zinc-800/50 border border-white/10 hover:bg-amber-500/20 hover:border-amber-500/50 transition-all flex items-center justify-center"
-                title="Sair"
+                aria-label="Sair"
               >
                 <LogOut size={20} className="text-zinc-400 hover:text-white" />
               </button>
@@ -273,33 +318,51 @@ function renderBarberDashboard() {
         </header>
 
         <main className="py-12">
+          {/* Mensagem de erro */}
+          {error && (
+            <div className="max-w-3xl mx-auto mb-6">
+              <div className="bg-red-500/10 border border-red-500/50 rounded-lg p-4 text-red-400 flex items-center gap-3">
+                <AlertCircle size={20} />
+                <p>{error}</p>
+              </div>
+            </div>
+          )}
+
           {/* Resumo dos ganhos */}
           <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-3xl p-6 mb-8">
             <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <DollarSign size={20} className="text-amber-500" /> Meus Ganhos
+              <DollarSign size={20} className="text-amber-500" aria-hidden="true" />
+              <span>Meus Ganhos</span>
             </h3>
 
             {showMonthly && month && year ? (
               <p className="text-zinc-400 mb-4">
-                <span className="font-medium">Mês:</span> {month}/{(year?.split('-')[0] || new Date().getFullYear())}
+                <span className="font-medium">Mês:</span> {formatMonthYear(month, year)}
               </p>
             ) : (
               <p className="text-zinc-400 mb-4">Selecione um mês para ver seus ganhos</p>
             )}
 
-            <p className="text-2xl font-bold text-amber-400">{total > 0 ? `R$ ${total.toFixed(2)}` : 'R$ 0,00'}</p>
-            {count !== undefined && <p className="text-zinc-400 text-sm">{count} agendamentos completados</p>}
+            <p className="text-2xl font-bold text-amber-400" aria-label={`Total: R$ ${total || 0}`}>
+              {formatCurrency(total)}
+            </p>
+            {count !== undefined && (
+              <p className="text-zinc-400 text-sm">
+                <span className="font-medium">{count}</span> agendamentos completados
+              </p>
+            )}
           </div>
 
           {/* Detalhes por período */}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-3xl p-6">
-              <h4 className="text-semibold mb-4 flex items-center gap-2">
-                <Calendar size={18} className="text-amber-500" /> Mensal
+              <h4 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <Calendar size={18} className="text-amber-500" />
+                <span>Mensal</span>
               </h4>
               {showMonthly && month && year ? (
                 <div>
-                  <p className="text-zinc-400 text-sm">Total deste mês: R$ {total?.toFixed(2) || '0,00'}</p>
+                  <p className="text-zinc-400 text-sm">Total deste mês: {formatCurrency(total)}</p>
                   <p className="text-zinc-400 text-sm">Número de serviços: {count || 0}</p>
                 </div>
               ) : (
@@ -308,11 +371,12 @@ function renderBarberDashboard() {
             </div>
 
             <div className="bg-zinc-900/50 backdrop-blur-xl border border-white/5 rounded-3xl p-6">
-              <h4 className="text-semibold mb-4 flex items-center gap-2">
-                <Clock size={18} className="text-amber-500" /> Semanal
+              <h4 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                <Clock size={18} className="text-amber-500" />
+                <span>Semanal</span>
               </h4>
-              <p className="text-zinc-500 text-sm">Ver ganhos semanais específicos</p>
-              <p className="mt-3 text-sm text-zinc-500">Use: /financial/barber/{id}/weekly?weekStart=2024-01-01&weekEnd=2024-01-07</p>
+              <p className="text-zinc-400 text-sm mb-2">Ganhos por semana</p>
+              <p className="text-sm text-zinc-500">Use: /financial/barber/seu-id/weekly?weekStart=2024-01-01&weekEnd=2024-01-07</p>
             </div>
           </div>
         </main>
