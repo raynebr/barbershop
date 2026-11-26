@@ -193,7 +193,7 @@ function renderAdminDashboard() {
               </h3>
               <p className="text-zinc-400 text-sm">Ver detalhes por mês</p>
               <a
-                href="/financial/monthly?month={new Date().getMonth() + 1}&year={new Date().getFullYear()}"
+                href={`/financial/monthly?month=${new Date().getMonth() + 1}&year=${new Date().getFullYear()}`}
                 className="mt-3 text-amber-400 hover:text-amber-300 transition-colors underline"
               >
                 Ver detalhes
@@ -281,7 +281,7 @@ function renderBarberDashboard() {
 
             {showMonthly && month && year ? (
               <p className="text-zinc-400 mb-4">
-                <span className="font-medium">Mês:</span> {month}/{year.split('-')[0]}
+                <span className="font-medium">Mês:</span> {month}/{(year?.split('-')[0] || new Date().getFullYear())}
               </p>
             ) : (
               <p className="text-zinc-400 mb-4">Selecione um mês para ver seus ganhos</p>
