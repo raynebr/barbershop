@@ -66,6 +66,14 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/financial/monthly"
+          element={
+            <ProtectedRoute>
+              <FinancialDashboard />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/" element={<Navigate to="/home" replace />} />
         <Route path="*" element={<Navigate to="/home" replace />} />
       </Routes>

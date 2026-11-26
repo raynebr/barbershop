@@ -5,6 +5,6 @@ import { ensureAuthenticated } from '../middlewares/ensureAuthenticated.js';
 const profileRoutes = Router();
 const profileController = new ProfileController();
 
-profileRoutes.get('/me', ensureAuthenticated, profileController.index);
+profileRoutes.get('/me', ensureAuthenticated, profileController.index.bind(profileController));
 
 export { profileRoutes };

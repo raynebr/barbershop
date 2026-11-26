@@ -5,6 +5,6 @@ import { ensureAuthenticated } from '../middlewares/ensureAuthenticated.js';
 const listRoutes = Router();
 const listController = new ListController();
 
-listRoutes.get('/barbers', ensureAuthenticated, listController.listBarbers);
+listRoutes.get('/barbers', ensureAuthenticated, listController.listBarbers.bind(listController));
 
 export { listRoutes };

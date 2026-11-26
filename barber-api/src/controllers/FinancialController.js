@@ -73,13 +73,16 @@ export class FinancialController {
    */
   async getEarningsByMonth(request, response) {
     try {
-      const { barberId } = request.user;
+      const userId = request.user.id;
+      const userRole = request.user.role;
       const { month, year } = request.query;
 
       if (!month || !year) {
         return response.status(400).json({ message: 'Parâmetros month e year são obrigatórios' });
       }
 
+      // Admin vê todos os agendamentos, barbeiro vê apenas os seus
+      const barberId = userRole === 'ADMIN' ? null : userId;
       const earnings = await this.earningsService.getEarningsByMonth(barberId, month, year);
       return response.json(earnings);
     } catch (error) {

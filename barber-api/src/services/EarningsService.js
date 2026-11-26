@@ -5,18 +5,20 @@ export class EarningsService {
    * Calcula os ganhos totais da barbearia (apenas admin)
    */
   async getTotalEarnings() {
-    const result = await prisma.appointment.aggregate({
-      _sum: {
-        price: true,
-      },
+    const appointments = await prisma.appointment.findMany({
       where: {
         status: 'COMPLETED',
       },
+      include: {
+        service: { select: { price: true } },
+      },
     });
 
+    const total = appointments.reduce((sum, app) => sum + Number(app.service?.price || 0), 0);
+
     return {
-      total: result._sum.price || 0,
-      count: result._sum.price ? await prisma.appointment.count({ where: { status: 'COMPLETED' } }) : 0,
+      total,
+      count: appointments.length,
     };
   }
 
@@ -31,10 +33,7 @@ export class EarningsService {
     const endDate = new Date(startDate);
     endDate.setMonth(endDate.getMonth() + 1);
 
-    const result = await prisma.appointment.aggregate({
-      _sum: {
-        price: true,
-      },
+    const appointments = await prisma.appointment.findMany({
       where: {
         barber_id: barberId,
         status: 'COMPLETED',
@@ -43,12 +42,18 @@ export class EarningsService {
           lt: endDate,
         },
       },
+      include: {
+        service: { select: { price: true } },
+      },
     });
+
+    const total = appointments.reduce((sum, app) => sum + Number(app.service?.price || 0), 0);
 
     return {
       barberId,
       month: `${year}-${month}`,
-      total: result._sum.price || 0,
+      total,
+      count: appointments.length,
     };
   }
 
@@ -62,10 +67,7 @@ export class EarningsService {
     const start = new Date(weekStart);
     const end = new Date(weekEnd);
 
-    const result = await prisma.appointment.aggregate({
-      _sum: {
-        price: true,
-      },
+    const appointments = await prisma.appointment.findMany({
       where: {
         barber_id: barberId,
         status: 'COMPLETED',
@@ -74,13 +76,19 @@ export class EarningsService {
           lt: end,
         },
       },
+      include: {
+        service: { select: { price: true } },
+      },
     });
+
+    const total = appointments.reduce((sum, app) => sum + Number(app.service?.price || 0), 0);
 
     return {
       barberId,
       weekStart,
       weekEnd,
-      total: result._sum.price || 0,
+      total,
+      count: appointments.length,
     };
   }
 
@@ -110,6 +118,7 @@ export class EarningsService {
     const appointments = await prisma.appointment.findMany({
       where,
       include: {
+        client: { select: { name: true } },
         barber: { select: { name: true } },
         service: { select: { name: true, price: true } },
       },
@@ -127,6 +136,7 @@ export class EarningsService {
         serviceName: app.service?.name || 'Serviço',
         price: app.service?.price || 0,
         barberName: app.barber?.name || 'Barbeiro',
+        clientName: app.client?.name || 'Cliente',
       })),
     };
   }
