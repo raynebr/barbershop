@@ -75,12 +75,47 @@ export default function CadastroServico() {
     if (!window.confirm('Tem certeza que deseja excluir este serviço? Esta ação não pode ser desfeita.')) return;
 
     try {
-      await api.delete(`/services/${id}`);
-      setSuccess('Serviço excluído com sucesso!');
-      await fetchServices();
+      const response = await api.delete(`/services/${id}`);
+      const status = response?.status || response?.statusText;
+
+      if (status === 200 || status === 204 || status === 'No Content' || response.data === undefined) {
+        const msg = response.data?.message || 'Serviço excluído com sucesso!';
+        setSuccess(msg);
+        await fetchServices();
+      } else {
+        alert('Serviço excluído, mas recebemos status inesperado: ' + status);
+        await fetchServices();
+      }
     } catch (err) {
       console.error('Erro ao excluir serviço:', err);
-      alert(err.response?.data?.error || 'Erro ao excluir serviço.');
+
+      // Se for 401, redireciona para login automaticamente
+      if (err.response?.status === 401) {
+        localStorage.removeItem('@BarberFlow:token');
+        window.location.href = '/login';
+        return;
+      }
+
+      // Se for 403 ou 404, mostra mensagem específica
+      if (err.response?.status === 403) {
+        alert('Você não tem permissão para excluir este serviço.');
+        return;
+      }
+      if (err.response?.status === 404) {
+        alert('Serviço não encontrado.');
+        return;
+      }
+
+      // Para 400 - pega a mensagem do backend (nossa nova lógica)
+      if (err.response?.status === 400) {
+        const serverError = err.response?.data;
+        const errorMsg = serverError?.error || serverError?.message || serverError || 'Erro ao excluir serviço';
+        alert('Erro: ' + (typeof errorMsg === 'object' ? JSON.stringify(errorMsg) : errorMsg));
+        return;
+      }
+
+      const errorMsg = err.response?.data?.error || err.message || 'Erro ao excluir serviço';
+      alert('Erro: ' + errorMsg);
     }
   };
 

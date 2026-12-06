@@ -2,7 +2,6 @@ import { prisma } from '../config/prisma.js';
 
 export class CreateServicesService {
   async execute({ name, description, price, duration_minutes }) {
-
     const existingService = await prisma.service.findFirst({ where: { name } });
 
     if (existingService) {

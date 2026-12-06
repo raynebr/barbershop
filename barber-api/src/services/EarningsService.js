@@ -1,9 +1,6 @@
 import { prisma } from '../config/prisma.js';
 
 export class EarningsService {
-  /**
-   * Calcula os ganhos totais da barbearia (apenas admin)
-   */
   async getTotalEarnings() {
     const appointments = await prisma.appointment.findMany({
       where: {
@@ -22,12 +19,6 @@ export class EarningsService {
     };
   }
 
-  /**
-   * Calcula os ganhos mensais de um barbeiro específico
-   * @param {string} barberId - ID do barbeiro
-   * @param {string} month - Mês em formato YYYY-MM (ex: "2024-01")
-   * @param {string} year - Ano (ex: "2024")
-   */
   async getBarberMonthlyEarnings(barberId, month, year) {
     const startDate = new Date(`${year}-${month}-01`);
     const endDate = new Date(startDate);
@@ -57,12 +48,6 @@ export class EarningsService {
     };
   }
 
-  /**
-   * Calcula ganhos semanais de um barbeiro
-   * @param {string} barberId - ID do barbeiro
-   * @param {string} weekStart - Data de início da semana em formato YYYY-MM-DD
-   * @param {string} weekEnd - Data de fim da semana em formato YYYY-MM-DD
-   */
   async getBarberWeeklyEarnings(barberId, weekStart, weekEnd) {
     const start = new Date(weekStart);
     const end = new Date(weekEnd);
@@ -92,12 +77,6 @@ export class EarningsService {
     };
   }
 
-  /**
-   * Obtém ganhos por mês (todos os barbeiros ou filtrado)
-   * @param {string} [barberId] - ID opcional do barbeiro para filtrar
-   * @param {string} month - Mês em formato YYYY-MM
-   * @param {string} year - Ano
-   */
   async getEarningsByMonth(barberId, month, year) {
     const startDate = new Date(`${year}-${month}-01`);
     const endDate = new Date(startDate);
@@ -131,6 +110,58 @@ export class EarningsService {
       month: `${year}-${month}`,
       total,
       appointmentsCount: appointments.length,
+      earnings: appointments.map(app => ({
+        date: app.date,
+        serviceName: app.service?.name || 'Serviço',
+        price: app.service?.price || 0,
+        barberName: app.barber?.name || 'Barbeiro',
+        clientName: app.client?.name || 'Cliente',
+      })),
+    };
+  }
+
+  async getAdminWeeklyEarnings(weekStart, weekEnd) {
+    const start = new Date(weekStart);
+    const end = new Date(weekEnd);
+
+    const appointments = await prisma.appointment.findMany({
+      where: {
+        status: 'COMPLETED',
+        date: {
+          gte: start,
+          lt: end,
+        },
+      },
+      include: {
+        client: { select: { name: true } },
+        barber: { select: { name: true } },
+        service: { select: { name: true, price: true } },
+      },
+      orderBy: { date: 'desc' },
+    });
+
+    const total = appointments.reduce((sum, app) => sum + (Number(app.service?.price || 0)), 0);
+
+    const barberStats = {};
+    appointments.forEach(app => {
+      const barberId = app.barber_id;
+      if (!barberStats[barberId]) {
+        barberStats[barberId] = {
+          barberName: app.barber?.name || 'Barbeiro',
+          total: 0,
+          count: 0,
+        };
+      }
+      barberStats[barberId].total += Number(app.service?.price || 0);
+      barberStats[barberId].count += 1;
+    });
+
+    return {
+      weekStart,
+      weekEnd,
+      total,
+      count: appointments.length,
+      barbers: Object.values(barberStats),
       earnings: appointments.map(app => ({
         date: app.date,
         serviceName: app.service?.name || 'Serviço',

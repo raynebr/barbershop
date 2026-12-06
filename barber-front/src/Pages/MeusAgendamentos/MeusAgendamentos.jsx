@@ -234,14 +234,12 @@ export default function MeusAgendamentos() {
             <h2 className="text-xl font-semibold text-white mb-2">
               {isBarber
                 ? 'Nenhum agendamento na sua agenda'
-                : `Nenhum agendamento ${activeFilter === 'ALL' ? '' : activeFilter.toLowerCase()}`
-              }
+                : `Nenhum agendamento ${activeFilter === 'ALL' ? '' : activeFilter.toLowerCase()}`}
             </h2>
             <p className="text-zinc-400 mb-6">
               {isBarber
                 ? 'Nenhum cliente marcou horário com você ainda.'
-                : 'Ajuste os filtros ou marque um novo horário.'
-              }
+                : 'Ajuste os filtros ou marque um novo horário.'}
             </p>
             {!isBarber && activeFilter === 'ALL' && (
               <button

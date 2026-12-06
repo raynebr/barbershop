@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Scissors, LogOut, User, Mail, Phone, Calendar, ShieldCheck, ArrowLeft, BadgeInfo } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 export default function Perfil() {
   const [user, setUser] = useState(null);

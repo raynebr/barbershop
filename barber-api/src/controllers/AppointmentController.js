@@ -88,13 +88,42 @@ export class AppointmentController {
     }
   }
 
+  async confirmAppointment(request, response) {
+    try {
+      const { id } = request.params;
+      const userId = request.user.id;
+
+      const appointment = await prisma.appointment.updateMany({
+        where: { id, barber_id: userId, status: 'PENDING' },
+        data: { status: 'CONFIRMED' }
+      });
+
+      if (appointment.count === 0) {
+        return response.status(403).json({ error: 'Agendamento não encontrado ou não pode ser confirmado' });
+      }
+
+      const updated = await prisma.appointment.findUnique({
+        where: { id },
+        include: {
+          service: true,
+          client: { select: { name: true, email: true } },
+          barber: { select: { name: true } }
+        }
+      });
+
+      return response.json(updated);
+    } catch (error) {
+      console.error('Erro ao confirmar agendamento:', error);
+      return response.status(500).json({ error: 'Erro interno do servidor' });
+    }
+  }
+
   async completeAppointment(request, response) {
     try {
       const { id } = request.params;
       const userId = request.user.id;
       const userRole = request.user.role;
 
-      // Barbeiro pode marcar como concluído
       if (userRole === 'BARBER') {
         const appointment = await prisma.appointment.updateMany({
           where: { id, barber_id: userId, status: 'CONFIRMED' },
@@ -113,31 +142,9 @@ export class AppointmentController {
         return response.json(updated);
       }
 
-      //_cliente_ pode marcar como concluído? Na verdade, só o barbeiro pode
       return response.status(403).json({ error: 'Apenas administradores podem concluir agendamentos' });
     } catch (error) {
       console.error('Erro ao concluir agendamento:', error);
-      return response.status(500).json({ error: 'Erro interno do servidor' });
-    }
-  }
-
-  async confirmAppointment(request, response) {
-    try {
-      const { id } = request.params;
-      const userId = request.user.id;
-
-      const appointment = await prisma.appointment.updateMany({
-        where: { id, barber_id: userId, status: 'PENDING' },
-        data: { status: 'CONFIRMED' }
-      });
-
-      if (appointment.count === 0) {
-        return response.status(403).json({ error: 'Agendamento não encontrado ou não pode ser confirmado' });
-      }
-
-      return response.json({ message: 'Agendamento confirmado' });
-    } catch (error) {
-      console.error('Erro ao confirmar agendamento:', error);
       return response.status(500).json({ error: 'Erro interno do servidor' });
     }
   }

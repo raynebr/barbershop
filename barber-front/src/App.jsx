@@ -7,6 +7,7 @@ import CadastroServico from './Pages/Servicos/CadastroServico';
 import Agendamento from './Pages/Agendamento/Agendamento';
 import MeusAgendamentos from './Pages/MeusAgendamentos/MeusAgendamentos';
 import FinancialDashboard from './Pages/FinancialDashboard/FinancialDashboard';
+import WeeklyReport from './Pages/FinancialDashboard/WeeklyReport';
 
 function ProtectedRoute({ children }) {
   const token = localStorage.getItem('@BarberFlow:token');
@@ -71,6 +72,14 @@ function App() {
           element={
             <ProtectedRoute>
               <FinancialDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/financial/weekly"
+          element={
+            <ProtectedRoute>
+              <WeeklyReport />
             </ProtectedRoute>
           }
         />

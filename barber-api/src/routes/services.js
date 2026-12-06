@@ -11,4 +11,4 @@ servicesRoutes.get('/list', ensureAuthenticated, servicesController.list.bind(se
 servicesRoutes.put('/:id', ensureAuthenticated, ensureAdmin, servicesController.update.bind(servicesController));
 servicesRoutes.delete('/:id', ensureAuthenticated, ensureAdmin, servicesController.delete.bind(servicesController));
 
-export {servicesRoutes};
+export { servicesRoutes };
